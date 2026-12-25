@@ -8,3 +8,7 @@ variable "routes" {
   }))
   default = []
 }
+
+### target_type
+### - internet_gateway
+### - nat_gateway

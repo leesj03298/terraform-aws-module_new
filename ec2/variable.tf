@@ -31,7 +31,16 @@ variable "ec2" {
     key_name             = optional(string, null)
     public_ip            = optional(bool, false)
     private_ip           = optional(string, null)
-    root_block_device    = optional(list(any), null)
+    root_block_device = optional(list(object({
+      delete_on_termination = optional(bool, true)
+      encrypted             = optional(bool, false)
+      iops                  = optional(string, null)
+      kms_key_id            = optional(string, null)
+      throughput            = optional(string, null)
+      volume_size           = optional(string, "8")
+      volume_type           = optional(string, "gp3")
+      tags                  = optional(map(string), {})
+    })), null)
     ebs_block_device = optional(list(object({
       ebs_block             = list(any)
       delete_on_termination = optional(bool, true)

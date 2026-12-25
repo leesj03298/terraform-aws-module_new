@@ -68,7 +68,6 @@ variable "network_load_balancer" {
       ipv6_address         = optional(string, null)
       private_ipv4_address = optional(string, null)
     })), [])
-
     enable_cross_zone_load_balancing = optional(bool, true)
     access_logs = optional(list(object({
       bucket_id = optional(string, null)
@@ -99,7 +98,5 @@ variable "target_group" {
     target_ids    = optional(list(string), [])
     tags          = optional(map(string), {})
   }))
-  default = [{
-
-  }]
+  default = [{ }]
 }

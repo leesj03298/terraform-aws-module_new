@@ -40,13 +40,21 @@ resource "aws_instance" "default" {
   dynamic "root_block_device" {
     for_each = each.value.root_block_device
     content {
-      volume_type           = root_block_device.value.ebs_block[0]
-      volume_size           = root_block_device.value.ebs_block[1]
-      iops                  = try(root_block_device.value.ebs_block[2], null)
-      throughput            = try(root_block_device.value.ebs_block[3], null)
-      delete_on_termination = try(root_block_device.value.delete_on_termination, null)
-      encrypted             = try(root_block_device.value.ebs_device_encrypted.encrypted, null)
-      kms_key_id            = try(root_block_device.value.ebs_device_encrypted.kms_key_id, null)
+      # volume_type           = root_block_device.value.ebs_block[0]
+      # volume_size           = root_block_device.value.ebs_block[1]
+      # iops                  = try(root_block_device.value.ebs_block[2], null)
+      # throughput            = try(root_block_device.value.ebs_block[3], null)
+      # delete_on_termination = try(root_block_device.value.delete_on_termination, null)
+      # encrypted             = try(root_block_device.value.ebs_device_encrypted.encrypted, null)
+      # kms_key_id            = try(root_block_device.value.ebs_device_encrypted.kms_key_id, null)
+
+      volume_type           = root_block_device.value.volume_type
+      volume_size           = root_block_device.value.volume_size
+      iops                  = root_block_device.value.iops
+      throughput            = root_block_device.value.throughput
+      delete_on_termination = root_block_device.value.delete_on_termination
+      encrypted             = root_block_device.value.encrypted
+      kms_key_id            = root_block_device.value.kms_key_id
     }
   }
   # volume_tags = each.value.root_block_device0[0].tags
@@ -74,7 +82,7 @@ resource "aws_volume_attachment" "default" {
 
 #### EIP ########################################################################################################################
 resource "aws_eip" "default" {
-  for_each                  = { for eip in var.ec2 : eip.identifier => eip if eip.public_ip == true && length(aws_instance.default) != 0 }
+  for_each                  = { for eip in var.ec2 : eip.tf_identifier => eip if eip.public_ip == true && length(aws_instance.default) != 0 }
   instance                  = aws_instance.default[each.key].id
   associate_with_private_ip = aws_instance.default[each.key].private_ip
   tags                      = merge(each.value.tags)

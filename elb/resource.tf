@@ -1,18 +1,18 @@
 
 #### Object Optimize ############################################################################################################
 locals {
-  vpc_name_optimize            = distinct(var.target_group[*].vpc_name)
+  # vpc_name_optimize            = distinct(var.target_group[*].vpc_name)
   subnet_names_optimize        = distinct(flatten([var.application_load_balancer[*].subnet_mapping[*].subnet_name, var.network_load_balancer[*].subnet_mapping[*].subnet_name]))
   security_group_name_optimize = distinct(flatten([var.application_load_balancer[*].security_group_names, var.network_load_balancer[*].security_group_names]))
 }
 
 #### Data Block #################################################################################################################
-data "aws_vpc" "default" {
-  for_each = toset(local.vpc_name_optimize)
-  tags = {
-    Name = each.key
-  }
-}
+# data "aws_vpc" "default" {
+#   for_each = toset(local.vpc_name_optimize)
+#   tags = {
+#     Name = each.key
+#   }
+# }
 
 data "aws_subnet" "default" {
   for_each = toset(local.subnet_names_optimize)
@@ -84,15 +84,15 @@ resource "aws_lb" "network_load_balancer" {
 }
 
 ##### Target Group ##################################################################################################################
-resource "aws_lb_target_group" "default" {
-  for_each    = { for tg in var.target_group : tg.tf_identifier => tg if tg.tf_identifier != null }
-  name        = each.value.name
-  protocol    = upper(each.value.protocol)
-  port        = each.value.port
-  target_type = each.value.target_type
-  vpc_id      = data.aws_vpc.default[each.value.vpc_name].id
-  tags        = merge({ "Name" = each.value.name }, each.value.tags)
-}
+# resource "aws_lb_target_group" "default" {
+#   for_each    = { for tg in var.target_group : tg.tf_identifier => tg if tg.tf_identifier != null }
+#   name        = each.value.name
+#   protocol    = upper(each.value.protocol)
+#   port        = each.value.port
+#   target_type = each.value.target_type
+#   vpc_id      = data.aws_vpc.default[each.value.vpc_name].id
+#   tags        = merge({ "Name" = each.value.name }, each.value.tags)
+# }
 
 ##### Target Group ##################################################################################################################
 # resource "aws_lb_target_group_attachment" "this" {

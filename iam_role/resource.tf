@@ -23,5 +23,11 @@ resource "aws_iam_role_policy_attachment" "default" {
   for_each   = { for attachment in local.iam_role_policy_attachment : "${attachment.role_name}_${attachment.policy_name}" => attachment }
   role       = each.value.role_name
   policy_arn = data.aws_iam_policy.default[each.value.policy_name].arn
-  depends_on = [ aws_iam_role.default ]
+  depends_on = [aws_iam_role.default]
+}
+
+resource "aws_iam_instance_profile" "default" {
+  for_each = { for role in var.roles : role.name => role if strcontains(role.assume_role_policy, "ec2.amazonaws.com") }
+  name     = each.value.name
+  role     = each.value.name
 }

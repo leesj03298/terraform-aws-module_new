@@ -1,12 +1,15 @@
 data "aws_region" "current" {}
-#### Object Optimize ############################################################################################################
+
+#### Object Optimize ################################################################################################################
+
 locals {
   subnet_names_optimize          = distinct(flatten([var.eks_cluster[*].subnet_names]))
   security_groups_names_optimize = distinct(flatten([var.eks_cluster[*].security_group_names]))
   role_names_optimize            = distinct(flatten([var.eks_cluster[*].role_name]))
+  addon_optimize                 = distinct(flatten([for eks in var.eks_cluster : [for addon in eks.addon : merge(addon, { "cluster_name" = eks.name })] if length(eks.addon) != 0]))
 }
 
-#### Data Block #################################################################################################################
+#### Data Block #####################################################################################################################
 data "aws_subnet" "default" {
   for_each = toset(local.subnet_names_optimize)
   tags = {
@@ -26,9 +29,8 @@ data "aws_iam_role" "default" {
   name     = each.key
 }
 
-
 #### Resource Block #################################################################################################################
-##### Application Load Balancer #####################################################################################################
+##### EKS Cluster ###################################################################################################################
 resource "aws_eks_cluster" "default" {
   for_each = { for eks in var.eks_cluster : eks.tf_identifier => eks if eks.tf_identifier != null }
   name     = each.value.name
@@ -50,37 +52,43 @@ resource "aws_eks_cluster" "default" {
 
 
 data "tls_certificate" "default" {
-  for_each                    = { for eks in var.eks_cluster : eks.tf_identifier => eks if eks.tf_identifier != null }
-  url = aws_eks_cluster.default[each.key].identity[0].oidc[0].issuer
+  for_each   = { for eks in var.eks_cluster : eks.tf_identifier => eks if eks.tf_identifier != null }
+  url        = aws_eks_cluster.default[each.key].identity[0].oidc[0].issuer
+  depends_on = [aws_eks_cluster.default]
 }
-
 
 resource "aws_iam_openid_connect_provider" "default" {
   for_each        = { for eks_cluster in var.eks_cluster : eks_cluster.tf_identifier => eks_cluster }
   client_id_list  = ["sts.amazonaws.com"]
   thumbprint_list = [data.tls_certificate.default[each.key].certificates[0].sha1_fingerprint]
-  # thumbprint_list = [data.external.thumbprint.result.thumbprint]
   url             = aws_eks_cluster.default[each.value.tf_identifier].identity.0.oidc.0.issuer
+  depends_on      = [data.tls_certificate.default]
 }
 
-# resource "aws_eks_addon" "default" {
-#   for_each                    = { for eks_addon in var.eks_addon : join("-", [eks_addon.cluster_name, eks_addon.addon_name]) => eks_addon if eks_addon.identifier != null }
-#   cluster_name                = each.value.cluster_name
-#   addon_name                  = each.value.addon_name
-#   addon_version               = each.value.addon_version
-#   configuration_values        = jsonencode(each.value.configuration_values)
-#   resolve_conflicts_on_create = each.value.resolve_conflicts_on_create
-#   resolve_conflicts_on_update = each.value.resolve_conflicts_on_update
-#   service_account_role_arn    = each.value.service_account_role_arn
-#   preserve                    = each.value.preserve
+resource "aws_eks_addon" "default" {
+  for_each                    = { for eks_addon in local.addon_optimize : join("-", [eks_addon.cluster_name, eks_addon.addon_name]) => eks_addon }
+  cluster_name                = each.value.cluster_name
+  addon_name                  = each.value.addon_name
+  addon_version               = each.value.addon_version
+  configuration_values        = each.value.configuration_values != null ? jsonencode(each.value.configuration_values) : null
+  resolve_conflicts_on_create = each.value.resolve_conflicts_on_create
+  resolve_conflicts_on_update = each.value.resolve_conflicts_on_update
+  service_account_role_arn    = each.value.service_account_role_arn
+  preserve                    = each.value.preserve
 
-#   depends_on = [
-#     aws_eks_cluster.default
-#   ]
-# }
-
+  depends_on = [
+    aws_eks_cluster.default
+  ]
+}
 
 # data "external" "thumbprint" {
 #   program = ["${path.module}/thumbprint.sh", data.aws_region.current.name]
+# }
+
+# resource "aws_iam_openid_connect_provider" "default" {
+#   for_each        = { for eks_cluster in var.eks_cluster : eks_cluster.tf_identifier => eks_cluster }
+#   client_id_list  = ["sts.amazonaws.com"]
+#   thumbprint_list = [data.external.thumbprint.result.thumbprint]
+#   url = aws_eks_cluster.default[each.value.tf_identifier].identity.0.oidc.0.issuer
 # }
 
